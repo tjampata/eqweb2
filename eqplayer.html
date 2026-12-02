@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>อีคิวปรับเสียง 20 Hz – 20 kHz</title>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#150F33;--panel:#241A57;--line:#3F3189;--txt:#F5F0FF;--mut:#B9ADF2;--yel:#FFCF33;--pink:#FF3D81}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:400 16px/1.5 Prompt,"Noto Sans Thai",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font:700 clamp(26px,4.5vw,38px)/1.2 Mali,"Noto Sans Thai",sans-serif;margin:0}
+.stk{background:var(--yel);color:#1E1450;border:3px solid #1E1450;border-radius:14px;padding:4px 14px;font:700 15px Mali,sans-serif;transform:rotate(-3deg);box-shadow:3px 3px 0 #0B0720}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:24px;box-shadow:6px 6px 0 #0B0720;padding:18px;margin-bottom:20px}
+.drop{border-style:dashed;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--yel);background:#2E2270}
+.file{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.name{flex:1;min-width:140px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name small{display:block;color:var(--mut);font-weight:400;white-space:normal}
+.btn{font:600 15px Prompt,sans-serif;border-radius:12px;border:3px solid #1E1450;background:var(--yel);color:#1E1450;padding:8px 16px;cursor:pointer;box-shadow:3px 3px 0 #0B0720}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #0B0720}
+.btn.ghost{background:transparent;color:var(--txt);border-color:var(--line);box-shadow:none}
+.btn.ghost[aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--pink)}
+.ctl{display:flex;align-items:center;gap:12px;margin-top:14px}
+.play{width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center;flex:none}
+.play svg{width:26px;height:26px;fill:currentColor}
+.ctl .t{font-size:13px;font-variant-numeric:tabular-nums;color:var(--mut)}
+input[type=range]{accent-color:var(--yel);min-width:0}
+#seek{flex:1}
+.vol{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.vol input{width:80px}
+canvas{display:block;width:100%;height:320px;border-radius:16px;background:#100A2A;touch-action:none;cursor:crosshair}
+.hint{margin:10px 0 0;font-size:13px;color:var(--mut)}
+.hint b{color:var(--yel);font-weight:600}
+.pts{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pts span{font-weight:600;margin-right:4px}
+.pt{width:38px;height:38px;border-radius:50%;border:3px solid #1E1450;background:var(--c);color:#1E1450;font:700 15px Prompt,sans-serif;cursor:pointer;box-shadow:2px 2px 0 #0B0720}
+.pt[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+.rd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.rd label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
+.rd output{color:var(--yel);font-size:16px;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.rd{grid-template-columns:1fr}}
+.pre{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px;padding-top:16px;border-top:2px dashed var(--line)}
+.pre b{margin-right:4px}
+#msg{min-height:22px;margin:10px 0 0;font-size:14px;color:#FF9DB0}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>อีคิวปรับเสียง</h1>
+  <div class="stk">20 Hz – 20 kHz</div>
+</header>
+
+<section class="card drop" id="drop">
+  <div class="file">
+    <button class="btn" id="pick">เลือกไฟล์เพลง</button>
+    <div class="name" id="name">ยังไม่ได้เลือกไฟล์<small>หรือลากไฟล์เพลงมาวางที่นี่ (mp3, wav, m4a, ogg, flac)</small></div>
+    <input type="file" id="file" accept="audio/*" hidden>
+  </div>
+  <div class="ctl">
+    <button class="btn play" id="pp" aria-label="เล่น"><svg viewBox="0 0 24 24"><path id="ppi" d="M8 5v14l11-7z"/></svg></button>
+    <span class="t" id="cur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="ตำแหน่งเพลง">
+    <span class="t" id="dur">0:00</span>
+    <label class="vol">เสียง <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+  </div>
+  <p id="msg" role="status"></p>
+</section>
+
+<section class="card">
+  <canvas id="cv" tabindex="0" aria-label="กราฟอีคิว: ลากจุดเพื่อปรับความถี่และระดับเสียง ใช้ลูกกลิ้งเมาส์ปรับความกว้าง"></canvas>
+  <p class="hint"><b>คลิกหรือลาก</b> บนกราฟเพื่อวางจุดอีคิว (ซ้าย-ขวา = ความถี่, ขึ้น-ลง = ระดับเสียง) &nbsp;•&nbsp; <b>ลูกกลิ้งเมาส์</b> = ปรับความกว้าง (เลื่อนขึ้น = กว้างขึ้น, เลื่อนลง = แคบลง) &nbsp;•&nbsp; <b>ดับเบิลคลิกจุด</b> = รีเซ็ตเป็น 0 dB</p>
+
+  <div class="pts" id="pts"><span>เลือกจุด</span></div>
+  <div class="rd">
+    <label>ความถี่ <output id="rf"></output><input type="range" id="fs" min="0" max="1000" step="1"></label>
+    <label>ระดับเสียง <output id="rg"></output><input type="range" id="gs" min="-15" max="15" step="0.1"></label>
+    <label>ความกว้าง (Q ยิ่งน้อยยิ่งกว้าง) <output id="rq"></output><input type="range" id="qs" min="0.3" max="12" step="0.1"></label>
+  </div>
+  <div class="pre" id="pre"></div>
+</section>
+</div>
+
+<audio id="au" preload="auto"></audio>
+
+<script>
+const $=id=>document.getElementById(id);
+const COL=['#FF3D81','#FF7A2F','#FFCF33','#25D9A0','#2EC4FF','#9B5CF6'];
+const DF=[60,200,600,2000,6000,14000];
+const PRE=[['แบนราบ',[0,0,0,0,0,0]],['เบสแน่น',[8,5,0,0,0,0]],['เสียงร้องชัด',[-3,-2,0,4,3,1]],['เสียงแหลมใส',[0,0,0,1,4,7]],['ปาร์ตี้',[6,3,-3,-2,3,6]]];
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+const fHz=f=>f>=1000?(f/1000).toFixed(2)+' kHz':Math.round(f)+' Hz';
+const sg=v=>(v>0?'+':'')+v.toFixed(1)+' dB';
+
+/* ---- audio graph ---- */
+const ctx=new(window.AudioContext||window.webkitAudioContext)();
+const au=$('au');
+const src=ctx.createMediaElementSource(au);
+const pts=DF.map(f=>({f,g:0,q:1}));
+const fl=pts.map(()=>{const b=ctx.createBiquadFilter();b.type='peaking';return b});
+let node=src;fl.forEach(b=>{node.connect(b);node=b});
+const an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=.8;
+const vol=ctx.createGain();vol.gain.value=.8;
+node.connect(an);an.connect(vol);vol.connect(ctx.destination);
+
+let bypass=false,sel=2;
+function apply(i){
+  const p=pts[i],b=fl[i],t=ctx.currentTime;
+  b.frequency.setTargetAtTime(p.f,t,.01);
+  b.gain.setTargetAtTime(bypass?0:p.g,t,.01);
+  b.Q.setTargetAtTime(p.q,t,.01);
+}
+pts.forEach((_,i)=>apply(i));
+
+/* ---- point selection + readout ---- */
+function syncUI(){
+  const p=pts[sel];
+  $('rf').textContent=fHz(p.f);$('rg').textContent=sg(p.g);$('rq').textContent='Q '+p.q.toFixed(1);
+  $('fs').value=Math.log(p.f/20)/Math.log(1000)*1000;$('gs').value=p.g;$('qs').value=p.q;
+  document.querySelectorAll('.pt').forEach((b,i)=>b.setAttribute('aria-pressed',i===sel));
+}
+function select(i){sel=i;syncUI()}
+pts.forEach((_,i)=>{
+  const b=document.createElement('button');b.className='pt';b.textContent=i+1;
+  b.style.setProperty('--c',COL[i]);b.setAttribute('aria-label','จุดอีคิวที่ '+(i+1));
+  b.onclick=()=>select(i);$('pts').appendChild(b);
+});
+$('fs').oninput=e=>{pts[sel].f=20*Math.pow(1000,+e.target.value/1000);apply(sel);syncUI()};
+$('gs').oninput=e=>{pts[sel].g=+e.target.value;apply(sel);syncUI()};
+$('qs').oninput=e=>{pts[sel].q=+e.target.value;apply(sel);syncUI()};
+
+PRE.forEach(([n,v])=>{
+  const b=document.createElement('button');b.className='btn ghost';b.textContent=n;
+  b.onclick=()=>{pts.forEach((p,i)=>{p.f=DF[i];p.g=v[i];p.q=1;apply(i)});syncUI()};
+  $('pre').appendChild(b);
+});
+$('pre').insertAdjacentHTML('afterbegin','<b>ชุดเสียง</b>');
+const bp=document.createElement('button');bp.className='btn ghost';bp.textContent='ปิดอีคิว (เทียบเสียงเดิม)';bp.setAttribute('aria-pressed','false');
+bp.onclick=()=>{bypass=!bypass;bp.setAttribute('aria-pressed',bypass);bp.textContent=bypass?'อีคิวปิดอยู่ (กดเพื่อเปิด)':'ปิดอีคิว (เทียบเสียงเดิม)';pts.forEach((_,i)=>apply(i))};
+$('pre').appendChild(bp);
+syncUI();
+
+/* ---- player (local file) ---- */
+function msg(t){$('msg').textContent=t||''}
+let objUrl=null;
+function load(f){
+  if(!f)return;
+  if(!(f.type.startsWith('audio')||/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus|weba)$/i.test(f.name))){msg('ไฟล์นี้ไม่ใช่ไฟล์เสียง ลองไฟล์ .mp3 .wav .m4a .ogg หรือ .flac');return}
+  if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(f);au.src=objUrl;msg('');
+  $('name').textContent=f.name;
+  ctx.resume();au.play().catch(()=>{});
+}
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>load(e.target.files[0]);
+$('pp').onclick=()=>{
+  if(!au.src){$('file').click();return}
+  ctx.resume();au.paused?au.play():au.pause();
+};
+au.onplay=au.onpause=()=>{
+  const p=!au.paused;
+  $('ppi').setAttribute('d',p?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z');
+  $('pp').setAttribute('aria-label',p?'หยุดชั่วคราว':'เล่น');
+};
+au.onloadedmetadata=()=>{$('dur').textContent=fmt(au.duration)};
+au.ontimeupdate=()=>{if(!seeking)$('seek').value=au.duration?au.currentTime/au.duration*1000:0;$('cur').textContent=fmt(au.currentTime)};
+au.onerror=()=>msg('เบราว์เซอร์เปิดไฟล์นี้ไม่ได้ ลองแปลงเป็น .mp3 หรือ .wav');
+let seeking=false;
+$('seek').oninput=e=>{seeking=true;if(au.duration)au.currentTime=e.target.value/1000*au.duration};
+$('seek').onchange=()=>{seeking=false};
+$('vol').oninput=e=>{vol.gain.value=+e.target.value};
+
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+document.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+
+/* ---- graph: spectrum + draggable EQ points ---- */
+const cv=$('cv'),g=cv.getContext('2d');
+let W,H,PH,mid,scale,fr,mag,ph,tot,grad;
+const data=new Uint8Array(an.frequencyBinCount);
+const xOf=f=>Math.log(f/20)/Math.log(1000);
+const X=f=>xOf(f)*(W-1), Y=gn=>mid-gn*scale;
+const fromX=x=>20*Math.pow(1000,clamp(x,0,W-1)/(W-1));
+const fromY=y=>clamp((mid-y)/scale,-15,15);
+function size(){
+  const d=window.devicePixelRatio||1;
+  W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  PH=H-18;mid=PH/2;scale=mid*.9/15;
+  fr=new Float32Array(W);mag=new Float32Array(W);ph=new Float32Array(W);tot=new Float32Array(W);
+  for(let x=0;x<W;x++)fr[x]=20*Math.pow(1000,x/(W-1));
+  grad=g.createLinearGradient(0,0,W,0);
+  COL.forEach((c,i)=>grad.addColorStop(i/(COL.length-1),c));
+}
+const dB=m=>20*Math.log10(m||1e-6);
+function draw(){
+  g.clearRect(0,0,W,H);
+  g.font='11px Prompt,sans-serif';
+  [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{
+    const x=X(f);
+    g.strokeStyle='rgba(185,173,242,.18)';g.beginPath();g.moveTo(x,0);g.lineTo(x,PH);g.stroke();
+    g.fillStyle='#B9ADF2';g.textAlign=f===20?'left':f===20000?'right':'center';
+    g.fillText(f>=1000?(f/1000)+'k':f,x,H-4);
+  });
+  g.textAlign='left';
+  [-12,-6,6,12].forEach(v=>{g.strokeStyle='rgba(185,173,242,.1)';g.beginPath();g.moveTo(0,Y(v));g.lineTo(W,Y(v));g.stroke();g.fillStyle='#B9ADF2';g.fillText((v>0?'+':'')+v,4,Y(v)-3)});
+  g.strokeStyle='rgba(185,173,242,.4)';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,mid);g.lineTo(W,mid);g.stroke();g.setLineDash([]);
+  g.fillStyle='#B9ADF2';g.fillText('0 dB',4,mid-3);
+
+  an.getByteFrequencyData(data);
+  const N=data.length,nyq=ctx.sampleRate/2;
+  g.fillStyle=grad;g.globalAlpha=.55;
+  for(let x=0;x<W;x+=3){
+    const b=Math.min(N-1,Math.round(fr[x]/nyq*N));
+    const h=data[b]/255*PH;
+    g.fillRect(x,PH-h,2,h);
+  }
+
+  tot.fill(1);
+  fl.forEach((f,i)=>{
+    f.getFrequencyResponse(fr,mag,ph);
+    g.fillStyle=COL[i];g.globalAlpha=i===sel?.28:.12;
+    g.beginPath();g.moveTo(0,mid);
+    for(let x=0;x<W;x++){tot[x]*=mag[x];g.lineTo(x,mid-clamp(dB(mag[x]),-15,15)*scale)}
+    g.lineTo(W-1,mid);g.closePath();g.fill();
+  });
+  g.globalAlpha=1;
+  g.strokeStyle='#FFCF33';g.lineWidth=3;g.lineJoin='round';g.beginPath();
+  for(let x=0;x<W;x++){const y=mid-clamp(dB(tot[x]),-15,15)*scale;x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.stroke();g.lineWidth=1;
+
+  pts.forEach((p,i)=>{
+    const x=X(p.f),y=Y(p.g),s=i===sel;
+    if(s){g.strokeStyle='rgba(255,255,255,.35)';g.setLineDash([3,4]);g.beginPath();g.moveTo(x,0);g.lineTo(x,PH);g.stroke();g.setLineDash([])}
+    g.beginPath();g.arc(x,y,s?12:9,0,7);g.fillStyle=COL[i];g.fill();
+    g.lineWidth=3;g.strokeStyle=s?'#fff':'#1E1450';g.stroke();g.lineWidth=1;
+    g.fillStyle='#1E1450';g.font='700 12px Prompt,sans-serif';g.textAlign='center';g.fillText(i+1,x,y+4);
+    if(s){g.fillStyle='#fff';g.font='600 12px Prompt,sans-serif';g.fillText('Q '+p.q.toFixed(1),x,Math.max(12,y-18))}
+  });
+  g.font='11px Prompt,sans-serif';
+  requestAnimationFrame(draw);
+}
+
+/* mouse / touch / wheel */
+let drag=-1;
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function hit(x,y){
+  let b=-1,d=1e9;
+  pts.forEach((p,i)=>{const dd=Math.hypot(X(p.f)-x,Y(p.g)-y);if(dd<d){d=dd;b=i}});
+  return d<=18?b:-1;
+}
+function move(i,x,y){const p=pts[i];p.f=fromX(x);p.g=Math.round(fromY(y)*10)/10;apply(i);syncUI()}
+cv.addEventListener('pointerdown',e=>{
+  const [x,y]=pos(e);let i=hit(x,y);
+  if(i<0){let d=1e9;pts.forEach((p,k)=>{const dd=Math.abs(X(p.f)-x);if(dd<d){d=dd;i=k}});move(i,x,y)}
+  select(i);drag=i;cv.focus({preventScroll:true});cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';
+});
+cv.addEventListener('pointermove',e=>{
+  const [x,y]=pos(e);
+  if(drag>=0)move(drag,x,y);else cv.style.cursor=hit(x,y)>=0?'grab':'crosshair';
+});
+const end=()=>{drag=-1;cv.style.cursor='crosshair'};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('dblclick',e=>{const [x,y]=pos(e),i=hit(x,y);if(i>=0){pts[i].g=0;apply(i);select(i)}});
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const [x,y]=pos(e);let i=hit(x,y);if(i<0)i=sel;
+  const p=pts[i];p.q=Math.round(clamp(p.q*(e.deltaY<0?1/1.15:1.15),.3,12)*100)/100;
+  apply(i);select(i);
+},{passive:false});
+cv.addEventListener('keydown',e=>{
+  const p=pts[sel];let ok=true;
+  if(e.key==='ArrowLeft')p.f=clamp(p.f/1.06,20,20000);
+  else if(e.key==='ArrowRight')p.f=clamp(p.f*1.06,20,20000);
+  else if(e.key==='ArrowUp')p.g=clamp(p.g+.5,-15,15);
+  else if(e.key==='ArrowDown')p.g=clamp(p.g-.5,-15,15);
+  else if(e.key==='+'||e.key==='=')p.q=clamp(p.q*1.15,.3,12);
+  else if(e.key==='-')p.q=clamp(p.q/1.15,.3,12);
+  else if(/^[1-6]$/.test(e.key))select(+e.key-1);
+  else ok=false;
+  if(ok){e.preventDefault();apply(sel);syncUI()}
+});
+size();window.addEventListener('resize',size);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
